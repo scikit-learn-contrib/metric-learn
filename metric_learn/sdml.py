@@ -89,9 +89,11 @@ class _BaseSDML(MahalanobisMixin):
                                    verbose=self.verbose,
                                    cov_init=sigma0)
       raised_error = None
-      w_mahalanobis, _ = np.linalg.eigh(M)
-      not_spd = any(w_mahalanobis < 0.)
       not_finite = not np.isfinite(M).all()
+      not_spd = False
+      if not not_finite:
+        w_mahalanobis, _ = np.linalg.eigh(M)
+        not_spd = any(w_mahalanobis < 0.)
     # TODO: Narrow this to the specific exceptions we expect.
     except Exception as e:
       raised_error = e
@@ -107,6 +109,8 @@ class _BaseSDML(MahalanobisMixin):
                         "rerun the algorithm (see the README.md for the "
                         "right version of skggm).")
         msg += skggm_advice
+      if not_finite:
+        msg += " The solver returned a non-finite precision matrix."
       if raised_error is not None:
         msg += " The following error message was thrown: {}.".format(
             raised_error)

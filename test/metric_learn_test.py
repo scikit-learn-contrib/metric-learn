@@ -698,7 +698,7 @@ class TestSDML(MetricTestCase):
     sdml = SDML(prior='identity', balance_param=100, verbose=True)
 
     msg = ("There was a problem in SDML when using skggm's graphical "
-           "lasso solver.")
+           "lasso solver. The solver returned a non-finite precision matrix.")
     with pytest.raises(RuntimeError) as raised_error:
       sdml.fit(pairs, y_pairs)
     assert msg == str(raised_error.value)
@@ -721,7 +721,7 @@ class TestSDML(MetricTestCase):
     sdml_supervised = SDML_Supervised(balance_param=0.5, prior='identity',
                                       sparsity_param=0.01, random_state=rng)
     msg = ("There was a problem in SDML when using skggm's graphical "
-           "lasso solver.")
+           "lasso solver. The solver returned a non-finite precision matrix.")
     with pytest.raises(RuntimeError) as raised_error:
       sdml_supervised.fit(X, y)
     assert msg == str(raised_error.value)
