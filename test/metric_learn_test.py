@@ -389,6 +389,35 @@ class TestLMNN(MetricTestCase):
                             self.iris_labels)
     self.assertLess(csep, 0.25)
 
+  def test_one_class_raises(self):
+    # Issue #312: one-class labels used to raise TypeError in _loss_grad.
+    X = self.iris_points[self.iris_labels == 0]
+    y = self.iris_labels[self.iris_labels == 0]
+    lmnn = LMNN(n_neighbors=1)
+    with pytest.raises(ValueError, match='at least 2 classes'):
+      lmnn.fit(X, y)
+
+  def test_loss_grad_empty_impostors(self):
+    # Empty impostors (the one-class `_find_impostors` return) must not
+    # TypeError; with 2+ classes a (2, 0) array already uses the pull-only
+    # gradient, so we map an empty list onto that same path.
+    X = np.array([[0.], [1.], [10.], [11.]])
+    y = np.array([0, 0, 1, 1])
+    lmnn = LMNN(n_neighbors=1, init='identity')
+    X, y = lmnn._prepare_inputs(X, y, dtype=float, ensure_min_samples=2)
+    unique_labels, label_inds = np.unique(y, return_inverse=True)
+    lmnn.labels_ = np.arange(len(unique_labels))
+    target_neighbors = lmnn._select_targets(X, label_inds)
+    k = lmnn.n_neighbors
+    dfG = _sum_outer_products(X, target_neighbors.flatten(),
+                              np.repeat(np.arange(X.shape[0]), k))
+    L = np.eye(X.shape[1])
+    lmnn._find_impostors = lambda *args, **kwargs: []
+    G, objective, total_active = lmnn._loss_grad(
+        X, L, dfG, k, lmnn.regularization, target_neighbors, label_inds)
+    assert G.shape == L.shape
+    assert total_active == 0
+
   def test_loss_grad_lbfgs(self):
     """Test gradient of loss function
     Assert that the gradient is almost equal to its finite differences

@@ -166,6 +166,11 @@ class LMNN(MahalanobisMixin, TransformerMixin):
     unique_labels, label_inds = np.unique(y, return_inverse=True)
     if len(label_inds) != num_pts:
       raise ValueError('Must have one label per point.')
+    if len(unique_labels) < 2:
+      raise ValueError(
+          'LMNN requires at least 2 classes because impostors come from '
+          'other classes, but the training labels contain only %d class%s.'
+          % (len(unique_labels), '' if len(unique_labels) == 1 else 'es'))
     self.labels_ = np.arange(len(unique_labels))
 
     self.components_ = _initialize_components(output_dim, X, y, self.init,
@@ -254,6 +259,13 @@ class LMNN(MahalanobisMixin, TransformerMixin):
                                             Ni.argmax(axis=1)[:, None], 1)
     impostors = self._find_impostors(furthest_neighbors.ravel(), X,
                                      label_inds, L)
+    # `_find_impostors` used to return [] when the per-class loop never
+    # ran. With two or more classes, a lack of margin violators is already
+    # a (2, 0) array and the pull-only gradient below is the existing,
+    # valid LMNN update. Map an empty collection onto that same path so
+    # `_inplace_paired_L2(*Lx[impostors])` cannot TypeError.
+    if len(impostors) == 0:
+      impostors = np.empty((2, 0), dtype=int)
 
     g0 = _inplace_paired_L2(*Lx[impostors])
 
@@ -313,8 +325,8 @@ class LMNN(MahalanobisMixin, TransformerMixin):
         i, j = np.unravel_index(np.unique(tmp), shape)
       impostors.append(np.vstack((in_inds[j], out_inds[i])))
     if len(impostors) == 0:
-        # No impostors detected
-        return impostors
+      # No impostors detected (the per-class loop never ran).
+      return np.empty((2, 0), dtype=int)
     return np.hstack(impostors)
 
 
