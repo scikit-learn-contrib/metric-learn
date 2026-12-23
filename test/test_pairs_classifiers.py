@@ -155,6 +155,18 @@ class IdentityPairsClassifier(MahalanobisMixin, _PairsClassifierMixin):
     return self
 
 
+@pytest.mark.parametrize('positive', [0, 1, 2])
+def test_calibrate_accuracy_with_tied_scores(positive):
+  pairs = np.array([[[0.], [1.]], [[1.], [2.]], [[2.], [3.]]])
+  y = np.array([-1, -1, -1])
+  y[positive] = 1
+  classifier = IdentityPairsClassifier().fit(pairs, y)
+  classifier.calibrate_threshold(pairs, y, strategy='accuracy')
+
+  # All distances are equal, so a threshold must accept or reject the group.
+  assert accuracy_score(y, classifier.predict(pairs)) == pytest.approx(2 / 3)
+
+
 def test_unset_threshold():
   """Tests that the "threshold is unset" error is raised when using predict
   (performs binary classification on pairs) with an unset threshold."""
