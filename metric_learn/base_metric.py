@@ -672,7 +672,10 @@ class _PairsClassifierMixin(BaseMetricLearner, ClassifierMixin):
       cum_tn_inverted = stable_cumsum(y_ordered[::-1] == -1)
       cum_tn = np.concatenate([[0.], cum_tn_inverted])[::-1]
       cum_accuracy = (cum_tp + cum_tn) / n_samples
-      imax = np.argmax(cum_accuracy)
+      # A single threshold must accept or reject all pairs with equal scores.
+      # Only the end of each group is a realizable cut.
+      cuts = np.flatnonzero(np.r_[scores_sorted[:-1] != scores_sorted[1:], True])
+      imax = cuts[np.argmax(cum_accuracy[cuts])]
       # we set the threshold to the lowest accepted score
       # note: we are working with negative distances but we want the threshold
       # to be with respect to the actual distances so we take minus sign
