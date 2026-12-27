@@ -98,12 +98,14 @@ class _BaseLSML(MahalanobisMixin):
     dMetric = prior_inv - np.linalg.inv(metric)
     dabs = np.sum(vab.dot(metric) * vab, axis=1)
     dcds = np.sum(vcd.dot(metric) * vcd, axis=1)
-    violations = dabs > dcds
+    # Skip zero-weight comparisons before evaluating distance ratios.
+    violations = (dabs > dcds) & (self.w_ != 0)
     # TODO: vectorize
-    for vab, dab, vcd, dcd in zip(vab[violations], dabs[violations],
-                                  vcd[violations], dcds[violations]):
-      dMetric += ((1 - np.sqrt(dcd / dab)) * np.outer(vab, vab) +
-                  (1 - np.sqrt(dab / dcd)) * np.outer(vcd, vcd))
+    for vab, dab, vcd, dcd, weight in zip(vab[violations], dabs[violations],
+                                          vcd[violations], dcds[violations],
+                                          self.w_[violations]):
+      dMetric += weight * ((1 - np.sqrt(dcd / dab)) * np.outer(vab, vab) +
+                           (1 - np.sqrt(dab / dcd)) * np.outer(vcd, vcd))
     return dMetric
 
 
