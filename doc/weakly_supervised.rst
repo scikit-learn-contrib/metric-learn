@@ -919,13 +919,13 @@ where :math:`H(\cdot)` is the squared Hinge loss function defined as:
     H(x) = \left\{\begin{aligned}0 \qquad x\leq 0 \\
     \,\,x^2 \qquad x>0\end{aligned}\right.\\
 
-The summed loss function :math:`L(C)` is the simple sum over all constraints 
+The comparison loss :math:`L(C)` is a weighted sum over all constraints
 :math:`C = \{(\mathbf{x}_i , \mathbf{x}_j , \mathbf{x}_k , \mathbf{x}_l) 
-: d(\mathbf{x}_i , \mathbf{x}_j) < d(\mathbf{x}_k , \mathbf{x}_l)\}`. The 
-original paper suggested here should be a weighted sum since the confidence 
-or probability of each constraint might differ. However, for the sake of 
-simplicity and assumption of no extra knowledge provided, we just deploy 
-the simple sum here as well as what the authors did in the experiments.
+: d(\mathbf{x}_i , \mathbf{x}_j) < d(\mathbf{x}_k , \mathbf{x}_l)\}`.
+The ``weights`` argument of :meth:`LSML.fit <metric_learn.LSML.fit>` sets
+the relative confidence of each constraint. These weights are normalized
+to sum to one; when omitted, each constraint has weight :math:`1 / |C|`.
+We denote the normalized weights by :math:`\hat{w}_{i,j,k,l}` below.
 
 The distance metric learning problem becomes minimizing the summed loss 
 function of all constraints plus a regularization term w.r.t. the prior 
@@ -934,7 +934,7 @@ knowledge:
 .. math::
 
     \min_\mathbf{M}(D_{ld}(\mathbf{M, M_0}) + \sum_{(\mathbf{x}_i, 
-    \mathbf{x}_j, \mathbf{x}_k, \mathbf{x}_l)\in C}H(d_\mathbf{M}(
+    \mathbf{x}_j, \mathbf{x}_k, \mathbf{x}_l)\in C}\hat{w}_{i,j,k,l}H(d_\mathbf{M}(
     \mathbf{x}_i, \mathbf{x}_j) - d_\mathbf{M}(\mathbf{x}_k, \mathbf{x}_l))\\
 
 where :math:`\mathbf{M}_0` is the prior metric matrix, set as identity 
