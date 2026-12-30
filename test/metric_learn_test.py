@@ -342,6 +342,37 @@ class TestITML(MetricTestCase):
     csep = class_separation(itml.transform(self.iris_points), self.iris_labels)
     self.assertLess(csep, 0.2)
 
+  def test_zero_difference_pairs(self):
+    """Non-regression test for #177: pairs of points with identical
+    features give a zero difference vector, which used to cause a division
+    by zero. Such pairs should be ignored by the optimization."""
+    X = np.array([[0.], [0.], [3.], [0.5]])
+    tie_pairs, tie_y = [(0, 1), (0, 1)], [1, -1]
+    # Valid positive pair (squared distance 9) is above the upper bound and
+    # valid negative pair (0.25) is below the lower bound: both are active
+    valid_pairs, valid_y = [(0, 2), (0, 3)], [1, -1]
+    bounds = (1., 4.)
+
+    with np.errstate(divide="raise", invalid="raise"):
+      # Mixed: tied pairs have no effect on the learned metric
+      itml = ITML(preprocessor=X)
+      itml.fit(tie_pairs + valid_pairs, tie_y + valid_y, bounds=bounds)
+      itml_valid = ITML(preprocessor=X)
+      itml_valid.fit(valid_pairs, valid_y, bounds=bounds)
+      M = itml.get_mahalanobis_matrix()
+      assert not np.allclose(M, np.eye(1))
+      assert_array_almost_equal(M, itml_valid.get_mahalanobis_matrix())
+
+      # Only tied pairs: the metric stays equal to the prior
+      itml = ITML(preprocessor=X)
+      itml.fit(tie_pairs, tie_y, bounds=bounds)
+      assert_array_almost_equal(itml.get_mahalanobis_matrix(), np.eye(1))
+
+      # Supervised version on iris' first feature, which has many ties
+      itml = ITML_Supervised(random_state=42)
+      itml.fit(self.iris_points[:, :1], self.iris_labels)
+      assert np.isfinite(itml.get_mahalanobis_matrix()).all()
+
 
 @pytest.mark.parametrize('bounds', [None, (20., 100.), [20., 100.],
                                     np.array([20., 100.]),
