@@ -57,16 +57,18 @@ class _BaseITML(MahalanobisMixin):
                                        strict_pd=True,
                                        matrix_name='prior')
     gamma = self.gamma
-    pos_pairs, neg_pairs = pairs[y == 1], pairs[y == -1]
-    num_pos = len(pos_pairs)
-    num_neg = len(neg_pairs)
+    vv = pairs[:, 0, :] - pairs[:, 1, :]
+    # Identical points give a zero difference vector: distance 0 under any
+    # metric, so they cannot drive the update and would divide by zero.
+    nonzero = vv.any(axis=1)
+    pos_vv, neg_vv = vv[nonzero & (y == 1)], vv[nonzero & (y == -1)]
+    num_pos = len(pos_vv)
+    num_neg = len(neg_vv)
     _lambda = np.zeros(num_pos + num_neg)
     lambdaold = np.zeros_like(_lambda)
     gamma_proj = 1. if gamma is np.inf else gamma / (gamma + 1.)
     pos_bhat = np.zeros(num_pos) + self.bounds_[0]
     neg_bhat = np.zeros(num_neg) + self.bounds_[1]
-    pos_vv = pos_pairs[:, 0, :] - pos_pairs[:, 1, :]
-    neg_vv = neg_pairs[:, 0, :] - neg_pairs[:, 1, :]
 
     for it in range(self.max_iter):
       # update positives
