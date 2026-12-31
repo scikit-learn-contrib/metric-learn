@@ -464,7 +464,7 @@ class MahalanobisMixin(BaseMetricLearner, MetricTransformer,
     return self.components_.T.dot(self.components_)
 
 
-class _PairsClassifierMixin(BaseMetricLearner, ClassifierMixin):
+class _PairsClassifierMixin(ClassifierMixin, BaseMetricLearner):
   """Base class for pairs learners.
 
   Attributes
