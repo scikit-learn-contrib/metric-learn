@@ -226,6 +226,10 @@ Weakly supervised estimators are compatible with scikit-learn routines for
 model selection (`sklearn.model_selection.cross_val_score`,
 `sklearn.model_selection.GridSearchCV`, etc).
 
+Pair metric learners are treated as classifiers, so when `cv` is an integer
+or left at its default, scikit-learn uses stratified folds for binary pair
+labels. The default score remains ROC AUC, not classification accuracy.
+
 Example:
 
 >>> from metric_learn import MMC

@@ -1,7 +1,7 @@
 import pytest
 import unittest
 from sklearn.utils.estimator_checks import check_estimator
-from sklearn.base import TransformerMixin
+from sklearn.base import TransformerMixin, is_classifier
 from sklearn.pipeline import make_pipeline
 from sklearn.utils import check_random_state
 from metric_learn.sklearn_shims import (assert_allclose_dense_sparse,
@@ -14,7 +14,8 @@ from metric_learn import (Covariance, LFDA, LMNN, MLKR, NCA,
 from sklearn import clone
 import numpy as np
 from sklearn.model_selection import (cross_val_score, cross_val_predict,
-                                     train_test_split, KFold)
+                                     train_test_split, KFold,
+                                     check_cv, StratifiedKFold)
 from test.test_utils import (metric_learners, ids_metric_learners,
                              mock_preprocessor, tuples_learners,
                              ids_tuples_learners, pairs_learners,
@@ -202,6 +203,31 @@ def check_score_is_finite(scoring, estimator, input_data, labels):
                                      scoring=scoring)).all()
   estimator.fit(input_data, labels)
   assert np.isfinite(get_scorer(scoring)(estimator, input_data, labels))
+
+
+@pytest.mark.parametrize('estimator', [e for e, _ in pairs_learners],
+                         ids=ids_pairs_learners)
+def test_pairs_classifiers_use_stratified_cv(estimator):
+  # Ordered labels would produce single-class test folds with KFold.
+  y = np.repeat([-1, 1], 6)
+  cv = check_cv(3, y, classifier=is_classifier(estimator))
+  assert isinstance(cv, StratifiedKFold)
+  for _, test in cv.split(np.zeros((len(y), 1)), y):
+    np.testing.assert_array_equal(np.unique(y[test]), [-1, 1])
+
+
+def test_pair_classifier_cv_scores_with_ordered_labels():
+  estimator, build_dataset = pairs_learners[0]  # ITML
+  estimator = clone(estimator)
+  set_random_state(estimator)
+  pairs, y, _, _ = build_dataset()
+  order = np.argsort(y)
+  pairs, y = pairs[order], y[order]
+  expected = cross_val_score(estimator, pairs, y, cv=StratifiedKFold(3),
+                             scoring='roc_auc')
+  scores = cross_val_score(estimator, pairs, y, cv=3)
+  assert np.isfinite(scores).all()
+  np.testing.assert_allclose(scores, expected)
 
 
 @pytest.mark.parametrize('estimator, build_dataset', tuples_learners,
