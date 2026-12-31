@@ -967,11 +967,31 @@ class TestNCA(MetricTestCase):
 
 
 class TestLFDA(MetricTestCase):
+  def test_sample_order(self):
+    rng = np.random.RandomState(42)
+    X = rng.normal(size=(24, 3))
+    y = np.repeat([0, 1, 2], 8)
+    order = rng.permutation(len(y))
+    model = LFDA(k=2, n_components=2)
+    expected = model.fit(X, y).get_mahalanobis_matrix()
+    actual = model.fit(X[order], y[order]).get_mahalanobis_matrix()
+    assert_allclose(actual, expected)
+
+  def test_small_class_order(self):
+    # Only the two-member class should use one neighbor instead of two.
+    X = np.random.RandomState(42).normal(size=(18, 3))
+    y = np.repeat([0, 1, 2], [2, 8, 8])
+    model = LFDA(k=2, n_components=2)
+    expected = model.fit(X, y).get_mahalanobis_matrix()
+    actual = model.fit(X, 2 - y).get_mahalanobis_matrix()
+    assert_allclose(actual, expected)
+
   def test_iris(self):
     lfda = LFDA(k=2, n_components=2)
     lfda.fit(self.iris_points, self.iris_labels)
     csep = class_separation(lfda.transform(self.iris_points), self.iris_labels)
-    self.assertLess(csep, 0.15)
+    # Reference with a full sort of each point's within-class distances.
+    self.assertAlmostEqual(csep, 0.18341256, places=6)
 
     # Sanity checks for learned matrices.
     self.assertEqual(lfda.get_mahalanobis_matrix().shape, (4, 4))
