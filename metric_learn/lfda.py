@@ -120,9 +120,9 @@ class LFDA(MahalanobisMixin, TransformerMixin):
 
       # classwise affinity matrix
       dist = pairwise_distances(Xc, metric='l2', squared=True)
-      # distances to k-th nearest neighbor
-      k = min(k, nc - 1)
-      sigma = np.sqrt(np.partition(dist, k, axis=0)[:, k])
+      # Each row includes the point itself at distance zero.
+      class_k = min(k, nc - 1)
+      sigma = np.sqrt(np.partition(dist, class_k, axis=1)[:, class_k])
 
       local_scale = np.outer(sigma, sigma)
       with np.errstate(divide='ignore', invalid='ignore'):
