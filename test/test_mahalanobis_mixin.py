@@ -754,3 +754,14 @@ def test_deterministic_initialization(estimator, build_dataset):
   model2 = model2.fit(*remove_y(model, input_data, labels))
   np.testing.assert_allclose(model1.get_mahalanobis_matrix(),
                              model2.get_mahalanobis_matrix())
+
+
+def test_narrow_integer_metric_differences():
+  from metric_learn import Covariance
+
+  model = Covariance().fit([[-1.], [0.], [1.]])
+  metric = model.get_metric()
+  pairs = np.array([[[0], [240]], [[240], [0]]], dtype=np.uint8)
+  assert_allclose(model.pair_distance(pairs), [240., 240.])
+  for x, y in pairs:
+    assert_allclose(metric(x, y), 240.)

@@ -387,6 +387,8 @@ class MahalanobisMixin(BaseMetricLearner, MetricTransformer,
     pairs = check_input(pairs, type_of_inputs='tuples',
                         preprocessor=self.preprocessor_,
                         estimator=self, tuple_size=2)
+    if pairs.dtype.kind in "iu" and pairs.dtype.itemsize < 8:
+      pairs = pairs.astype(np.int64)
     pairwise_diffs = self.transform(pairs[:, 1, :] - pairs[:, 0, :])
     # (for MahalanobisMixin, the embedding is linear so we can just embed the
     # difference)
@@ -442,6 +444,9 @@ class MahalanobisMixin(BaseMetricLearner, MetricTransformer,
       """
       u = validate_vector(u)
       v = validate_vector(v)
+      if (u.dtype.kind in "iu" and v.dtype.kind in "iu" and
+          max(u.dtype.itemsize, v.dtype.itemsize) < 8):
+        u = u.astype(np.int64)
       transformed_diff = (u - v).dot(components_T)
       dist = np.dot(transformed_diff, transformed_diff.T)
       if not squared:
