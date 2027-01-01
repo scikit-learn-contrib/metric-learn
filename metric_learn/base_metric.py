@@ -390,7 +390,14 @@ class MahalanobisMixin(BaseMetricLearner, MetricTransformer,
     pairwise_diffs = self.transform(pairs[:, 1, :] - pairs[:, 0, :])
     # (for MahalanobisMixin, the embedding is linear so we can just embed the
     # difference)
-    return np.sqrt(np.sum(pairwise_diffs**2, axis=-1))
+    with np.errstate(over='ignore', under='ignore'):
+      squared = np.sum(pairwise_diffs**2, axis=-1)
+    result = np.sqrt(squared)
+    # A finite norm can have an overflowing or subnormal squared length.
+    retry = np.isinf(squared) | (squared < np.finfo(result.dtype).tiny)
+    if np.any(retry):
+      result[retry] = np.hypot.reduce(pairwise_diffs[retry], axis=-1)
+    return result
 
   def transform(self, X):
     """Embeds data points in the learned linear embedding space.
@@ -443,10 +450,9 @@ class MahalanobisMixin(BaseMetricLearner, MetricTransformer,
       u = validate_vector(u)
       v = validate_vector(v)
       transformed_diff = (u - v).dot(components_T)
-      dist = np.dot(transformed_diff, transformed_diff.T)
-      if not squared:
-        dist = np.sqrt(dist)
-      return dist
+      if squared:
+        return np.dot(transformed_diff, transformed_diff.T)
+      return np.hypot.reduce(transformed_diff)
 
     return metric_fun
 

@@ -27,6 +27,16 @@ from test.test_utils import (ids_metric_learners, metric_learners,
 RNG = check_random_state(0)
 
 
+def test_metric_representable_lengths():
+  from metric_learn import Covariance
+
+  model = Covariance().fit([[-1.], [0.], [1.]])
+  metric = model.get_metric()
+  for scale in [2.**600, 2.**-600]:
+    assert_allclose(model.pair_distance([[[scale], [0.]]]) / scale, [1.])
+    assert_allclose(metric([scale], [0.]) / scale, 1.)
+
+
 @pytest.mark.parametrize('estimator, build_dataset', metric_learners,
                          ids=ids_metric_learners)
 def test_pair_distance_pair_score_equivalent(estimator, build_dataset):
