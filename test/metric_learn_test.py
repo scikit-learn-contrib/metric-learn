@@ -860,6 +860,25 @@ def test_verbose_has_not_installed_skggm_sdml_supervised(capsys):
 
 
 class TestNCA(MetricTestCase):
+  def test_repeated_loss_gradient(self):
+    # The optimizer reuses X and the class mask across calls. Include duplicate
+    # points and a singleton class when checking both objective signs.
+    X = np.array([[0., 1.], [0., 1.], [1., 1.], [2., 0.], [3., 1.]])
+    labels = np.array([0, 0, 1, 1, 2])
+    mask = labels[:, None] == labels[None, :]
+    A = np.array([0.5, 1.])
+    nca = NCA()
+    nca.n_iter_ = 0
+    for array in (X, A, mask):
+      array.setflags(write=False)
+
+    loss, grad = nca._loss_grad_lbfgs(A, X, mask)
+    neg_loss, neg_grad = nca._loss_grad_lbfgs(A, X, mask, sign=-1.)
+    assert loss > 0
+    assert neg_loss == -loss
+    assert_array_equal(neg_grad, -grad)
+    assert_array_equal(mask, labels[:, None] == labels[None, :])
+
   def test_iris(self):
     n = self.iris_points.shape[0]
 
