@@ -196,20 +196,23 @@ class NCA(MahalanobisMixin, TransformerMixin):
 
     A = A.reshape(-1, X.shape[1])
     X_embedded = np.dot(X, A.T)  # (n_samples, n_components)
-    # Compute softmax distances
+    # Normalize the pairwise distances in their own buffer. The diagonal
+    # excludes each sample from its own neighborhood.
     p_ij = pairwise_distances(X_embedded, squared=True)
-    np.fill_diagonal(p_ij, np.inf)
-    p_ij = np.exp(-p_ij - logsumexp(-p_ij, axis=1)[:, np.newaxis])
-    # (n_samples, n_samples)
+    np.negative(p_ij, out=p_ij)
+    np.fill_diagonal(p_ij, -np.inf)
+    p_ij -= logsumexp(p_ij, axis=1)[:, np.newaxis]
+    np.exp(p_ij, out=p_ij)
 
     # Compute loss
-    masked_p_ij = p_ij * mask
-    p = masked_p_ij.sum(axis=1, keepdims=True)  # (n_samples, 1)
+    weighted_p_ij = p_ij * mask
+    p = weighted_p_ij.sum(axis=1, keepdims=True)  # (n_samples, 1)
     loss = p.sum()
 
-    # Compute gradient of loss w.r.t. `transform`
-    weighted_p_ij = masked_p_ij - p_ij * p
-    weighted_p_ij_sym = weighted_p_ij + weighted_p_ij.T
+    # Reuse both pairwise buffers for the gradient once the loss is known.
+    p_ij *= p
+    weighted_p_ij -= p_ij
+    weighted_p_ij_sym = np.add(weighted_p_ij, weighted_p_ij.T, out=p_ij)
     np.fill_diagonal(weighted_p_ij_sym, - weighted_p_ij.sum(axis=0))
     gradient = 2 * (X_embedded.T.dot(weighted_p_ij_sym)).dot(X)
 
